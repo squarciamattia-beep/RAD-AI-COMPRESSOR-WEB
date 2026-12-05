@@ -77,10 +77,7 @@ jobs:
             extractor.FS.writeFile('/test.7z', packed);
             extractor.FS.mkdir('/restored');
 
-            cmd(extractor, [
-              'x', '-y', '/test.7z',
-              '-o/restored'
-            ]);
+            extractor.FS.chdir('/restored'); cmd(extractor, ['e', '-y', '/test.7z']); console.log(extractor.FS.readdir('/restored'));
 
             const restored = extractor.FS.readFile(
               '/restored/test.bin'
