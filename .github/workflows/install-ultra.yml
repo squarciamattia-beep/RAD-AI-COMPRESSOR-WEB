@@ -80,7 +80,7 @@ jobs:
             extractor.FS.chdir('/restored'); cmd(extractor, ['e', '-y', '/test.7z']); console.log(extractor.FS.readdir('/restored'));
 
             const restored = extractor.FS.readFile(
-              '/restored/test.bin'
+              'test.bin'
             );
 
             if (hash(data) !== hash(restored))
