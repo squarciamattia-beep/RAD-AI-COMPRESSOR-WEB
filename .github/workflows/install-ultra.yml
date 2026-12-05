@@ -35,7 +35,7 @@ jobs:
           const SevenZip = require('./vendor/7zz.umd.js');
           const crypto = require('node:crypto');
           (async () => {
-            const z = await SevenZip();
+            const z = await SevenZip({wasmBinary: require('node:fs').readFileSync('./vendor/7zz.wasm'), noInitialRun: true});
             const data = Buffer.alloc(1048576, 42);
             const hash = b => crypto
               .createHash('sha256').update(b).digest('hex');
