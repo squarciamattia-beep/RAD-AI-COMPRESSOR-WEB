@@ -1,0 +1,77 @@
+name: RAD AI ULTRA - Install and test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  install-ultra:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Download 7-Zip WASM
+        run: |
+          npm pack 7z-wasm@1.1.0 --ignore-scripts
+          tar -xzf 7z-wasm-1.1.0.tgz
+          mkdir -p vendor
+          cp package/7zz.umd.js vendor/
+          cp package/7zz.wasm vendor/
+          cp package/*License.txt vendor/
+          cp package/README.md vendor/
+          cp package/package.json vendor/
+          rm -rf package 7z-wasm-1.1.0.tgz
+
+      - name: Test LZMA2 and SHA256
+        run: |
+          node <<'JS'
+          const SevenZip = require('./vendor/7zz.umd.js');
+          const crypto = require('node:crypto');
+          (async () => {
+            const z = await SevenZip();
+            const data = Buffer.alloc(1048576, 42);
+            const hash = b => crypto
+              .createHash('sha256').update(b).digest('hex');
+            const cmd = args => {
+              const rc = z.callMain(args);
+              if (typeof rc === 'number' && rc !== 0)
+                throw Error('7z exit code ' + rc);
+            };
+            z.FS.writeFile('test.bin', data);
+            cmd(['a','-t7z','-mx=9','-m0=LZMA2',
+                 '-md=64m','-ms=on','-mmt=1',
+                 'test.7z','test.bin']);
+            const packed = z.FS.readFile('test.7z');
+            if (packed.length >= data.length)
+              throw Error('Compression failed');
+            cmd(['t','test.7z']);
+            z.FS.unlink('test.bin');
+            cmd(['x','-y','test.7z']);
+            const restored = z.FS.readFile('test.bin');
+            if (hash(data) !== hash(restored))
+              throw Error('SHA256 mismatch');
+            console.log('SHA256 OK');
+            console.log('Original:', data.length);
+            console.log('Compressed:', packed.length);
+          })().catch(e => {
+            console.error(e);
+            process.exit(1);
+          });
+          JS
+
+      - name: Save verified engine
+        run: |
+          git config user.name "RAD AI Builder"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vendor/
+          if ! git diff --cached --quiet; then
+            git commit -m "Add tested 7-Zip WASM engine"
+            git push
+          fi
